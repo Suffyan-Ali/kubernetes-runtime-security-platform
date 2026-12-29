@@ -1,0 +1,35 @@
+apiVersion: external-secrets.io/v1
+kind: SecretStore
+metadata: {name: internal-vault, namespace: ledger}
+spec:
+  provider:
+    vault:
+      server: https://vault.vault-lab.svc:8200
+      path: secret
+      version: v2
+      caProvider:
+        type: ConfigMap
+        name: vault-ca
+        key: ca.crt
+      auth:
+        kubernetes:
+          mountPath: kubernetes
+          role: ledger
+          serviceAccountRef:
+            name: sync-reader
+            audiences: ["vault"]
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata: {name: delivered, namespace: ledger}
+spec:
+  refreshInterval: 10s
+  secretStoreRef: {name: internal-vault, kind: SecretStore}
+  target:
+    name: delivered
+    creationPolicy: Owner
+  data:
+    - secretKey: key
+      remoteRef: {key: ledger, property: key}
+    - secretKey: version
+      remoteRef: {key: ledger, property: version}

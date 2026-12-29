@@ -1,0 +1,10 @@
+- rule: Ledger secret access denied
+  desc: Report rejected Secret reads by the observer identity in the ledger lab
+  source: k8s_audit
+  condition: >
+    ka.stage = ResponseComplete and ka.verb = get and
+    ka.target.resource = secrets and ka.target.namespace = ledger and
+    ka.user.name = "system:serviceaccount:ledger:observer" and ka.response.code = 403
+  output: "Ledger secret read denied (identity=%ka.user.name namespace=%ka.target.namespace code=%ka.response.code audit_id=%ka.auditid)"
+  priority: WARNING
+  tags: [kubernetes, rbac, ledger]

@@ -1,0 +1,46 @@
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata: {name: ledgerrelease}
+spec:
+  crd:
+    spec:
+      names: {kind: LedgerRelease}
+      validation:
+        openAPIV3Schema:
+          type: object
+          required: [approved]
+          properties:
+            approved:
+              type: string
+              pattern: '^localhost:[0-9]+/ledger/api@sha256:[a-f0-9]{64}$'
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package ledgerrelease
+
+        violation[{"msg": "ledger: owner must be platform"}] {
+          not input.review.object.metadata.labels.owner == "platform"
+        }
+
+        violation[{"msg": "ledger: disable token automount"}] {
+          not input.review.object.spec.automountServiceAccountToken == false
+        }
+
+        containers[c] { c := input.review.object.spec.containers[_] }
+        containers[c] { c := input.review.object.spec.initContainers[_] }
+        containers[c] { c := input.review.object.spec.ephemeralContainers[_] }
+
+        violation[{"msg": "ledger: image outside verified release"}] {
+          c := containers[_]
+          c.image != input.parameters.approved
+        }
+
+        violation[{"msg": "ledger: read-only root required"}] {
+          c := containers[_]
+          not c.securityContext.readOnlyRootFilesystem == true
+        }
+
+        violation[{"msg": "ledger: CPU limit required"}] {
+          c := containers[_]
+          not c.resources.limits.cpu
+        }

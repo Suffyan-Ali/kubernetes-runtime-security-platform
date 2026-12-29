@@ -1,0 +1,9 @@
+apiVersion: policy.sigstore.dev/v1beta1
+kind: ClusterImagePolicy
+metadata: {name: ledger-release-trust}
+spec:
+  images:
+    - glob: REGISTRY_PATTERN
+  authorities:
+    - key:
+        data: PUBLIC_KEY_PEM

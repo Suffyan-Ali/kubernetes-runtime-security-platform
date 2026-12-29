@@ -1,0 +1,17 @@
+driver:
+  enabled: true
+  kind: modern_ebpf
+falco:
+  json_output: true
+  json_include_output_property: true
+  stdout_output: {enabled: true}
+customRules:
+  ledger.yaml: |-
+    - rule: Ledger marker process
+      desc: A harmless diagnostic execution in a Ledger container
+      condition: >
+        evt.type in (execve, execveat) and evt.dir=< and container.id != host
+        and proc.name=ledger and proc.args=marker
+      output: "Ledger marker observed (id=%container.id process=%proc.name)"
+      priority: NOTICE
+      tags: [ledger, runtime]

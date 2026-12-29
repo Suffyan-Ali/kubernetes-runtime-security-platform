@@ -1,0 +1,12 @@
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: LedgerRelease
+metadata: {name: verified-release}
+spec:
+  enforcementAction: deny
+  match:
+    kinds:
+      - apiGroups: [""]
+        kinds: ["Pod"]
+    namespaces: ["ledger"]
+  parameters:
+    approved: VERIFIED_REFERENCE

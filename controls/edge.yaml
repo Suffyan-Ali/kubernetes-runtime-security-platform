@@ -1,0 +1,37 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Regional web ACL for a dedicated Ledger application load balancer
+Parameters:
+  LoadBalancerArn:
+    Type: String
+    AllowedPattern: 'arn:aws:elasticloadbalancing:[a-z0-9-]+:[0-9]{12}:loadbalancer/app/.+'
+  Enforcement:
+    Type: String
+    Default: Count
+    AllowedValues: [Count, Block]
+Conditions:
+  Blocking: {Fn::Equals: [{Ref: Enforcement}, Block]}
+Resources:
+  LedgerAcl:
+    Type: AWS::WAFv2::WebACL
+    Properties:
+      Scope: REGIONAL
+      DefaultAction: {Allow: {}}
+      VisibilityConfig: {CloudWatchMetricsEnabled: true, MetricName: LedgerAcl, SampledRequestsEnabled: false}
+      Rules:
+        - Name: SourceRate
+          Priority: 0
+          Action: {Fn::If: [Blocking, {Block: {}}, {Count: {}}]}
+          Statement:
+            RateBasedStatement: {AggregateKeyType: IP, Limit: 600, EvaluationWindowSec: 60}
+          VisibilityConfig: {CloudWatchMetricsEnabled: true, MetricName: LedgerRate, SampledRequestsEnabled: false}
+        - Name: CommonRules
+          Priority: 1
+          OverrideAction: {Fn::If: [Blocking, {None: {}}, {Count: {}}]}
+          Statement:
+            ManagedRuleGroupStatement: {VendorName: AWS, Name: AWSManagedRulesCommonRuleSet}
+          VisibilityConfig: {CloudWatchMetricsEnabled: true, MetricName: LedgerCommon, SampledRequestsEnabled: false}
+  Association:
+    Type: AWS::WAFv2::WebACLAssociation
+    Properties:
+      ResourceArn: {Ref: LoadBalancerArn}
+      WebACLArn: {Fn::GetAtt: [LedgerAcl, Arn]}

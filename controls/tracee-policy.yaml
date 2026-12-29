@@ -1,0 +1,9 @@
+apiVersion: tracee.aquasec.com/v1beta1
+kind: Policy
+metadata: {name: ledger-exec}
+spec:
+  scope: ["container"]
+  rules:
+    - event: sched_process_exec
+      filters:
+        - comm=ledger

@@ -1,0 +1,9 @@
+defaultPolicy: true
+config:
+  output:
+    format: json
+    options:
+      execEnv: false
+resources:
+  requests: {cpu: 100m, memory: 192Mi}
+  limits: {cpu: "1", memory: 768Mi}

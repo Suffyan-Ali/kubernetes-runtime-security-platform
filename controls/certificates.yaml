@@ -1,0 +1,36 @@
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata: {name: bootstrap, namespace: vault-lab}
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: {name: lab-ca, namespace: vault-lab}
+spec:
+  isCA: true
+  commonName: Ledger Temporary Lab CA
+  secretName: lab-ca
+  duration: 720h
+  renewBefore: 120h
+  issuerRef: {name: bootstrap, kind: Issuer}
+  privateKey: {rotationPolicy: Always, algorithm: ECDSA, size: 256}
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata: {name: internal, namespace: vault-lab}
+spec:
+  ca: {secretName: lab-ca}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: {name: vault-server, namespace: vault-lab}
+spec:
+  secretName: vault-tls
+  issuerRef: {name: internal, kind: Issuer}
+  duration: 24h
+  renewBefore: 8h
+  dnsNames: [vault.vault-lab.svc, vault.vault-lab.svc.cluster.local]
+  ipAddresses: ["127.0.0.1"]
+  privateKey: {rotationPolicy: Always, algorithm: ECDSA, size: 256}
+  usages: [server auth, digital signature]
