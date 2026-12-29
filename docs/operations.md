@@ -42,7 +42,7 @@ Events may contain resource names or internal addresses. Redact them before shar
 bash lab.sh k get validatingwebhookconfiguration gatekeeper-validating-webhook-configuration \
   -o json | jq '.webhooks[] | select(.name=="validation.gatekeeper.sh") | {failurePolicy,matchConditions}'
 bash lab.sh k get constrainttemplate ledgerrelease
-bash lab.sh k get ledgerreleases.constraints.gatekeeper.sh verified-release \
+bash lab.sh k get ledgerrelease.constraints.gatekeeper.sh verified-release \
   -o json | jq '.status | {auditTimestamp,totalViolations,violations}'
 ```
 

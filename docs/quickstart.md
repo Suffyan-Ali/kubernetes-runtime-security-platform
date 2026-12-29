@@ -50,7 +50,7 @@ The expected sequence is a policy denial, a clean audit after repair, one Falco 
 ```bash
 bash lab.sh k -n ledger get pods -L owner,access
 bash lab.sh k -n ledger get networkpolicies
-bash lab.sh k get ledgerreleases.constraints.gatekeeper.sh verified-release \
+bash lab.sh k get ledgerrelease.constraints.gatekeeper.sh verified-release \
   -o jsonpath='{.status.totalViolations}{"\n"}'
 bash lab.sh demo
 ```
