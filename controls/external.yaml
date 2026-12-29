@@ -1,3 +1,19 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: request-reader-token, namespace: ledger}
+rules:
+  - apiGroups: [""]
+    resources: ["serviceaccounts/token"]
+    verbs: ["create"]
+    resourceNames: ["sync-reader"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: request-reader-token, namespace: ledger}
+subjects:
+  - {kind: ServiceAccount, name: external-secrets, namespace: external-secrets}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: request-reader-token}
+---
 apiVersion: external-secrets.io/v1
 kind: SecretStore
 metadata: {name: internal-vault, namespace: ledger}
