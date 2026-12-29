@@ -1,0 +1,12 @@
+.state/
+.tools/
+build/
+.venv/
+.env
+__pycache__/
+*.pyc
+*.pem
+*.key
+*.crt
+*.kubeconfig
+*.tgz
