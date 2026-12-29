@@ -22,7 +22,7 @@ jobs:
     env:
       PROFILE: ${{ matrix.profile }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
@@ -61,8 +61,8 @@ jobs:
               bash lab.sh k -n vault-lab get certificates || true
             fi
             if [[ "$PROFILE" == governance ]]; then
-              bash lab.sh k get constrainttemplates || true
-              bash lab.sh k get ledgerreleases.constraints.gatekeeper.sh -o yaml || true
+              bash lab.sh k get constrainttemplates ledgerrelease -o yaml || true
+              bash lab.sh k get ledgerrelease.constraints.gatekeeper.sh -o yaml || true
             fi
           fi
       - name: Delete test cluster and temporary credentials
