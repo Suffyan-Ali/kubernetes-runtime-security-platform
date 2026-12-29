@@ -122,3 +122,12 @@ class Controls(unittest.TestCase):
         result = assess(rule, ns, policies, "other", now + timedelta(seconds=91))
         self.assertEqual(result["failed"], ["clean_audit", "current_audit", "enforcing",
                                              "pinned_release", "policy_inventory", "restricted"])
+
+    def test_gatekeeper_resource_name(self):
+        template = yaml.safe_load((RULES / "contract.yaml").read_text())
+        kind = template["spec"]["crd"]["spec"]["names"]["kind"]
+        rule = yaml.safe_load((RULES / "constraint.yaml").read_text())
+        self.assertEqual(rule["kind"], kind)
+        self.assertEqual(template["metadata"]["name"], kind.lower())
+        from governance import CONSTRAINT
+        self.assertEqual(CONSTRAINT, kind.lower() + ".constraints.gatekeeper.sh")

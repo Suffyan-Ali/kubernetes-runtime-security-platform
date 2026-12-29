@@ -8,6 +8,7 @@ from support import (STATE, RULES, access, audit_preflight, benchmark, cluster, 
                      detect, guard, k, ready, report, require, wait)
 from workload import pod
 
+CONSTRAINT = "ledgerrelease.constraints.gatekeeper.sh"
 ACTOR = "system:serviceaccount:ledger:responder"
 
 
@@ -64,14 +65,16 @@ def admission(ref):
     create(drift)
     ready("ledger", "drift")
     k("apply", "-f", RULES / "contract.yaml")
-    wait("Gatekeeper template", lambda: k("get", "crd", "ledgerreleases.constraints.gatekeeper.sh",
+    # Gatekeeper derives the CRD resource from the lowercase kind without pluralizing it.
+    wait("Gatekeeper template", lambda: k("get", "crd", CONSTRAINT,
                                             check=False).returncode == 0, 90)
-    k("wait", "crd/ledgerreleases.constraints.gatekeeper.sh", "--for=condition=Established", "--timeout=60s")
+    k("wait", "crd/" + CONSTRAINT, "--for=condition=Established", "--timeout=60s")
     rule = yaml.safe_load((RULES / "constraint.yaml").read_text())
     rule["spec"]["parameters"]["approved"] = trusted(ref)
     create(rule)
     sample = pod("test", ref)
     del sample["metadata"]["labels"]["owner"]
+    print("Gatekeeper template established and constraint submitted", flush=True)
     wait("owner rejection", lambda: reject(sample, "ledger: owner"), 90)
     k("create", "--dry-run=server", "-f", "-", body=json.dumps(pod("test", ref)))
     for case, reason in (("image", "image outside"), ("filesystem", "read-only root"),
@@ -95,7 +98,7 @@ def admission(ref):
     report("Admission", "Compliant Pod accepted, six Gatekeeper cases and one Restricted Pod Security case denied")
 
     def audit():
-        return get("ledgerreleases.constraints.gatekeeper.sh", "verified-release").get("status", {})
+        return get(CONSTRAINT, "verified-release").get("status", {})
 
     def hit():
         s = audit()
@@ -104,6 +107,7 @@ def admission(ref):
             for v in s.get("violations", [])) else None
 
     stamp = wait("audit discovering missing owner", hit, 150)
+    print("Audit observed the existing owner violation", flush=True)
     current = get("pod", "drift")
     require(current["spec"]["containers"][0]["image"] == ref
             and "owner" not in current["metadata"]["labels"], "Drift fixture changed")

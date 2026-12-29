@@ -33,7 +33,8 @@ def sample():
     def read(*args):
         return json.loads(k("get", *args, "-o", "json").stdout)
 
-    return assess(read("ledgerreleases.constraints.gatekeeper.sh", "verified-release"),
+    from governance import CONSTRAINT
+    return assess(read(CONSTRAINT, "verified-release"),
                   read("namespace", "ledger"), read("networkpolicies", "-n", "ledger"),
                   (STATE / "approved").read_text().strip(), datetime.now(timezone.utc))
 
