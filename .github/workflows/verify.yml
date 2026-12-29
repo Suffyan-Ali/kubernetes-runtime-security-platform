@@ -1,0 +1,70 @@
+name: Security control verification
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 4 * * 1'
+permissions:
+  contents: read
+concurrency:
+  group: ledger-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [governance, identity, mesh]
+    env:
+      PROFILE: ${{ matrix.profile }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Install verified releases
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --disable-pip-version-check -r requirements.txt
+          bash tools.sh
+      - name: Test controls, detector and chart rendering
+        run: |
+          source .venv/bin/activate
+          bash lab.sh check
+      - name: Provision isolated kind cluster and profile
+        run: |
+          source .venv/bin/activate
+          bash lab.sh up "$PROFILE"
+      - name: Exercise live security controls
+        run: |
+          source .venv/bin/activate
+          bash lab.sh verify
+      - name: Publish sanitized observations
+        if: always()
+        run: |
+          if test -f build/results.md; then cat build/results.md >> "$GITHUB_STEP_SUMMARY"; fi
+      - name: Show non-sensitive failure context
+        if: failure()
+        run: |
+          if test -f .state/config; then
+            bash lab.sh k get pods -A -o wide || true
+            bash lab.sh k get events -A --sort-by=.metadata.creationTimestamp | tail -25 || true
+            if [[ "$PROFILE" == identity ]]; then
+              bash lab.sh k -n ledger get secretstores,externalsecrets || true
+              bash lab.sh k -n vault-lab get certificates || true
+            fi
+            if [[ "$PROFILE" == governance ]]; then
+              bash lab.sh k get constrainttemplates || true
+              bash lab.sh k get ledgerreleases.constraints.gatekeeper.sh -o yaml || true
+            fi
+          fi
+      - name: Delete test cluster and temporary credentials
+        if: always()
+        run: bash lab.sh down
