@@ -153,3 +153,5 @@ def run_governance():
         ready("ledger", name)
     containment(endpoint)
     benchmark(cluster() + "-control-plane")
+    from monitor import monitor
+    monitor(1, 30)

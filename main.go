@@ -10,6 +10,7 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"os"
+	"sort"
 	"sync"
 	"time"
 )
@@ -97,6 +98,25 @@ func edge(target string) http.Handler {
 		upstream.ServeHTTP(w, r)
 	})
 }
+
+// measure uses fresh HTTP connections at no more than ten requests per second.
+// Report nearest-rank percentiles only when every response is correct.
+func measure() error {
+	const target = "http://backend.mesh.svc.cluster.local:8080/balance"
+	values := make([]int64, 0, 40)
+	for i := 0; i < 40; i++ {
+		time.Sleep(100 * time.Millisecond)
+		start := time.Now()
+		if result := probe(target); result != "200" {
+			return fmt.Errorf("sample %d got %s", i, result)
+		}
+		values = append(values, time.Since(start).Microseconds())
+	}
+	sort.Slice(values, func(i, j int) bool { return values[i] < values[j] })
+	fmt.Printf("%d %d\n", values[19], values[37])
+	return nil
+}
+
 func main() {
 	a := os.Args[1:]
 	if len(a) == 1 {
@@ -111,6 +131,12 @@ func main() {
 			for {
 				time.Sleep(time.Hour)
 			}
+		case "measure":
+			if err := measure(); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
+			return
 		case "marker":
 			fmt.Println("ledger runtime marker")
 			return
@@ -135,6 +161,6 @@ func main() {
 		fmt.Println(probe(a[1]))
 		return
 	}
-	fmt.Fprintln(os.Stderr, "expected serve, edge, idle, marker, mounted or probe URL")
+	fmt.Fprintln(os.Stderr, "expected serve, edge, idle, marker, measure, mounted or probe URL")
 	os.Exit(2)
 }

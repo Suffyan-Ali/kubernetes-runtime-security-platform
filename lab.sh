@@ -22,9 +22,9 @@ case ${1:-} in
     for chart in gatekeeper external-secrets cert-manager policy-controller;do
       helm template "$chart" ".tools/$chart.tgz" --kube-version 1.35.8 --namespace "$chart" >/dev/null
     done
-    helm template falco .tools/falco.tgz -f controls/falco-kernel.yaml --kube-version 1.35.8 -n falco >build/falco.yaml
+    helm template falco .tools/falco.tgz -f controls/falco-kernel.yaml --kube-version 1.35.8 -n falco >build/falco-kernel.yaml
     helm template tracee .tools/tracee.tgz -f controls/tracee.yaml --kube-version 1.35.8 -n tracee >build/tracee.yaml
-    grep -q 'kind: DaemonSet' build/falco.yaml
+    grep -q 'kind: DaemonSet' build/falco-kernel.yaml
     grep -q 'kind: DaemonSet' build/tracee.yaml
     istioctl validate -f controls/mesh.yaml -f controls/authorization.yaml
     ;;
@@ -38,6 +38,7 @@ case ${1:-} in
     name="ledger-$(openssl rand -hex 6)"
     echo "$name" >.state/name
     echo "$profile" >.state/profile
+    rm -f build/{trivy.json,sbom.cdx.json,signature.json,kube-bench.json,compliance.jsonl}
     printf '## Ledger · %s\n\n| Control | Evidence |\n|---|---|\n' "$profile" >build/results.md
     python3 -c 'import json,support; print(json.dumps(support.kind_config()))' >.state/cluster.json
     kind create cluster --name "$name" --config .state/cluster.json --kubeconfig "$KUBECONFIG" \
@@ -50,7 +51,11 @@ case ${1:-} in
     kubectl apply -f controls/access.yaml
     if [[ $profile == governance ]]; then
       bash release.sh
-      apply_chart gatekeeper gatekeeper-system --set replicas=1 --set auditInterval=12 --set validatingWebhookFailurePolicy=Fail
+      # A cluster-wide fail-closed webhook can block Calico IP allocation for its own Pods.
+      apply_chart gatekeeper gatekeeper-system --set replicas=1 --set auditInterval=12 \
+        --set validatingWebhookFailurePolicy=Fail \
+        --set 'validatingWebhookMatchConditions[0].name=ledger-pods' \
+        --set-string 'validatingWebhookMatchConditions[0].expression=request.namespace == "ledger" && request.resource.resource == "pods"'
     else
       image="ledger.local/api:rev-${name#ledger-}"
       echo "$image" >.state/image
@@ -60,7 +65,7 @@ case ${1:-} in
         istioctl install -y --set profile=minimal --readiness-timeout=300s
       else
         apply_chart cert-manager cert-manager --set crds.enabled=true
-        apply_chart external-secrets external-secrets
+        apply_chart external-secrets external-secrets --set scopedRBAC=true --set scopedNamespace=ledger --set rbac.serviceAccountTokenCreate=false
       fi
     fi
     ;;
@@ -68,11 +73,20 @@ case ${1:-} in
     read_name
     python3 -c 'from support import guard;guard()'
     case $(cat .state/profile) in
-      governance) python3 -u -c 'from governance import run_governance;run_governance()' ;;
+      governance)
+        python3 -u -c 'from governance import run_governance;run_governance()'
+        python3 -u demo.py
+        ;;
       identity) python3 -u -c 'from identity import run_identity;run_identity(open(".state/image").read().strip())' ;;
       mesh) python3 -u -c 'from mesh import run_mesh;run_mesh(open(".state/image").read().strip())' ;;
       *) exit 2 ;;
     esac
+    ;;
+  demo|monitor)
+    read_name
+    command=$1
+    shift
+    python3 -u "$command.py" "$@"
     ;;
   sensors)
     read_name
@@ -100,5 +114,5 @@ case ${1:-} in
     rm -f .state/{config,name,image,profile,approved,cluster.json,calico.json,registry,hosts.toml,rejected,pull.log,events.jsonl,tls.crt,release.key,release.pub,untrusted.key,untrusted.pub}
     rmdir .state
     ;;
-  *) echo 'Usage: bash lab.sh check | up governance|identity|mesh | verify | k ... | sensors | down';exit 2 ;;
+  *) echo 'Usage: bash lab.sh check | up governance|identity|mesh | verify | demo | monitor | k ... | sensors | down';exit 2 ;;
 esac

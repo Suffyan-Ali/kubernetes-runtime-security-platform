@@ -47,7 +47,7 @@ def configure(v, first):
         write("auth/kubernetes/role/" + role, {
             "bound_service_account_names": [sa], "bound_service_account_namespaces": [ns],
             "audience": "vault", "token_policies": [rule], "token_no_default_policy": True,
-            "token_ttl": "60s", "token_max_ttl": "60s"})
+            "token_ttl": "180s", "token_max_ttl": "180s"})
     write("auth/token/revoke-self", {})
     report("Vault", "TLS verified, two scoped Kubernetes roles enabled, bootstrap token revoked")
 
@@ -62,6 +62,13 @@ def run_identity(image):
     with vault() as v:
         configure(v, first)
         v("auth/kubernetes/login", {"role": "ledger", "jwt": jwt("ledger", "observer", "vault")}, expected=(403,))
+        login = v("auth/kubernetes/login", {"role": "ledger", "jwt": jwt("ledger", "sync-reader", "vault")})
+        reader = login["auth"]["client_token"]
+        v("auth/token/lookup-self", None, reader)
+        require(v("secret/data/ledger", None, reader)["data"]["data"]["key"] == first,
+                "Reader failed to retrieve scoped value")
+        v("auth/token/revoke-self", {}, reader, (200, 204))
+        report("Vault reader", "Scoped login, self-check, read and self-revocation passed")
     k("apply", "-f", RULES / "external.yaml")
     k("-n", "ledger", "wait", "externalsecret/delivered", "--for=condition=Ready", "--timeout=210s")
     client = pod("consumer", image)

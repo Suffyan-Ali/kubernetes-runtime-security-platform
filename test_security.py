@@ -104,3 +104,21 @@ class Controls(unittest.TestCase):
         rules = template["Resources"]["LedgerAcl"]["Properties"]["Rules"]
         self.assertEqual(len(rules), 2)
         self.assertTrue(all(not r["VisibilityConfig"]["SampledRequestsEnabled"] for r in rules))
+
+    def test_monitor(self):
+        from monitor import assess
+        now = datetime.now(timezone.utc)
+        rule = yaml.safe_load((RULES / "constraint.yaml").read_text())
+        rule["spec"]["parameters"]["approved"] = IMAGE
+        rule["status"] = {"auditTimestamp": now.isoformat(), "totalViolations": 0}
+        ns = next(yaml.safe_load_all((RULES / "access.yaml").read_text()))
+        policies = {"items": [x for x in yaml.safe_load_all((RULES / "isolation.yaml").read_text())
+                              if x["kind"] == "NetworkPolicy"]}
+        self.assertEqual(assess(rule, ns, policies, IMAGE, now)["failed"], [])
+        rule["status"]["totalViolations"] = 1
+        rule["spec"]["enforcementAction"] = "dryrun"
+        policies["items"].pop()
+        ns["metadata"]["labels"].clear()
+        result = assess(rule, ns, policies, "other", now + timedelta(seconds=91))
+        self.assertEqual(result["failed"], ["clean_audit", "current_audit", "enforcing",
+                                             "pinned_release", "policy_inventory", "restricted"])
