@@ -241,6 +241,16 @@ def benchmark_counts(raw):
     return counts
 
 
+def finding_ids(raw, status):
+    # Emit control identifiers only. Scanner output can contain commands, paths and host details.
+    require(status in {"FAIL", "WARN"}, "unknown review category")
+    ids = [test["test_number"] for group in json.loads(raw)["Controls"] for section in group["tests"]
+           for test in section.get("results") or [] if test["status"] == status]
+    require(all(re.fullmatch(r"[0-9]+(?:[.][0-9]+)+", value) for value in ids),
+            "unexpected benchmark control identifier")
+    return ", ".join(ids) if ids else "None"
+
+
 def benchmark(node):
     # Execute the pinned tool on the disposable node's filesystem, outside the /tmp tmpfs.
     directory = "/opt/ledger-bench"
@@ -266,3 +276,5 @@ def benchmark(node):
     summary = ", ".join(f"{x} {counts[x]}" for x in ("PASS", "FAIL", "WARN", "INFO"))
     print("ASSESSMENT", summary, flush=True)
     report("CIS 2.0 findings", summary + ". Review failed and manual controls separately.")
+    for status in ("FAIL", "WARN"):
+        report("CIS " + status + " control IDs", finding_ids(raw, status))

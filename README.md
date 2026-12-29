@@ -48,6 +48,10 @@ The verification command seeds fixtures, exercises controls and repeats the shor
 
 ## Where to inspect the evidence
 
+In [the recorded three-cluster run](https://github.com/Suffyan-Ali/kubernetes-runtime-security-platform/actions/runs/52570802038), all three jobs passed. The governance profile reproduced the selective block and recovery twice. The identity profile changed the mounted credential without a restart. The mesh profile rejected both direct plaintext and the wrong meshed principal.
+
+The CIS 2.0 scan on the disposable kind node recorded **64 PASS, 11 FAIL, 17 WARN and 0 INFO**. The 11 failed checks need investigation and the 17 warnings need manual review. These results describe that particular node and run.
+
 Open the [workflow history](https://github.com/Suffyan-Ali/kubernetes-runtime-security-platform/actions/workflows/verify.yml) and select a completed run. The governance job records the image gate, admission cases, drift, Falco, containment, recovery and benchmark counts. The mesh job compares request latency before and after an authorization policy. The identity job verifies actual credential delivery and checks Pod continuity. The [evidence guide](docs/evidence.md) explains each assertion and maps the results to NIST CSF functions.
 
 **A successful scan can contain failed security controls.** Read the reported CIS findings separately from the CI status. No certification is claimed.

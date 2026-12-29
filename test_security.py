@@ -131,3 +131,14 @@ class Controls(unittest.TestCase):
         self.assertEqual(template["metadata"]["name"], kind.lower())
         from governance import CONSTRAINT
         self.assertEqual(CONSTRAINT, kind.lower() + ".constraints.gatekeeper.sh")
+
+    def test_review_identifiers_only(self):
+        from support import finding_ids
+        data = {"Controls": [{"tests": [{"results": [
+            {"status": "FAIL", "test_number": "1.2.1", "test_desc": "private detail"},
+            {"status": "WARN", "test_number": "4.2.9"}]}]}]}
+        self.assertEqual(finding_ids(json.dumps(data), "FAIL"), "1.2.1")
+        self.assertEqual(finding_ids(json.dumps(data), "WARN"), "4.2.9")
+        data["Controls"][0]["tests"][0]["results"][0]["test_number"] = "free text"
+        with self.assertRaises(RuntimeError):
+            finding_ids(json.dumps(data), "FAIL")
